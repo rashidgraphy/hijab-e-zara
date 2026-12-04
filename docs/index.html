@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HIJAB E ZAHRA ABAYA</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;min-height:100vh;font-family:Georgia,serif;color:white;
+background:linear-gradient(rgba(2,8,5,.78),rgba(2,8,5,.90)),url("images/welcome.jpg") center/cover fixed;
+display:flex;align-items:center;justify-content:center;padding:20px
+}
+.container{
+width:100%;max-width:430px;min-height:570px;padding:35px 24px 25px;
+text-align:center;border:1px solid #b99a50;border-radius:22px;
+background:rgba(0,0,0,.65);box-shadow:0 0 35px rgba(20,130,75,.22)
+}
+.logo{
+width:95px;height:95px;margin:5px auto 22px;border:2px solid #c9a85b;
+border-radius:50%;display:flex;align-items:center;justify-content:center;
+color:#d8bd78;font-size:30px;letter-spacing:3px;
+background:linear-gradient(145deg,#174b32,#020805)
+}
+.urdu{font-size:29px;color:#d9bd78;margin:12px 0}
+h1{font-size:25px;letter-spacing:2px;line-height:1.4;color:#f1dfad;margin:10px 0}
+.subtitle{color:#9bc7a9;font-size:13px;letter-spacing:3px;margin:12px 0 28px}
+.login-title{color:#d9bd78;font-size:20px;margin:20px 0}
+input{
+width:100%;padding:14px;margin:9px 0;border:1px solid #276b46;
+border-radius:9px;background:#101b14;color:white;font-size:15px;outline:none
+}
+input:focus{border-color:#d1b46c}
+button{
+width:100%;padding:15px;margin-top:12px;border:1px solid #d1b46c;
+border-radius:10px;background:linear-gradient(135deg,#176b40,#0b3824);
+color:white;font-size:15px;font-weight:bold;letter-spacing:1px;cursor:pointer
+}
+button:active{transform:scale(.98)}
+.password-box{position:relative}
+.password-box input{padding-right:65px}
+.show-password{
+position:absolute;right:12px;top:23px;color:#d9bd78;
+font-family:Arial;font-size:12px;cursor:pointer
+}
+.message{font-family:Arial;font-size:13px;line-height:1.5;margin-top:14px;color:#e2c77d}
+.footer{
+margin-top:30px;padding-top:15px;border-top:1px solid rgba(201,168,91,.35);
+color:#b9b9b9;font-family:Arial;font-size:11px;line-height:1.8
+}
+.footer span{color:#d9bd78}
+.small{font-family:Arial;color:#9bc7a9;font-size:12px;line-height:1.5}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<div class="container">
+<div class="logo">HZ</div>
+<div class="urdu">حجابِ زہراء عبایا</div>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<div class="subtitle">ELEGANCE • MODESTY • STYLE</div>
+
+<div id="accountArea">
+<div class="login-title" id="pageTitle">CREATE OWNER ACCOUNT</div>
+
+<input type="text" id="username" placeholder="Create Username" autocomplete="username">
+
+<div class="password-box">
+<input type="password" id="password" placeholder="Create Password" autocomplete="new-password">
+<span class="show-password" onclick="togglePassword('password',this)">SHOW</span>
+</div>
+
+<div class="password-box" id="confirmBox">
+<input type="password" id="confirmPassword" placeholder="Confirm Password" autocomplete="new-password">
+<span class="show-password" onclick="togglePassword('confirmPassword',this)">SHOW</span>
+</div>
+
+<button id="mainButton" onclick="submitAccount()">CREATE ACCOUNT</button>
+<div class="message" id="message"></div>
+</div>
+
+<div class="footer">
+<span>Designed by Rashid Mehmood</span><br>
+Contact: 03240055652
+</div>
+</div>
+
+<script>
+const ACCOUNT_KEY="hz_owner_account_v1";
+const SESSION_KEY="hz_owner_session";
+const $=id=>document.getElementById(id);
+let firstSetup=false;
+
+function getAccount(){
+try{return JSON.parse(localStorage.getItem(ACCOUNT_KEY));}
+catch(e){return null;}
+}
+
+function showPage(){
+const account=getAccount();
+firstSetup=!(account&&account.username&&account.hash&&account.salt);
+
+$("pageTitle").textContent=firstSetup?"CREATE OWNER ACCOUNT":"OWNER LOGIN";
+$("mainButton").textContent=firstSetup?"CREATE ACCOUNT":"SIGN IN";
+$("username").placeholder=firstSetup?"Create Username":"Username";
+$("password").placeholder=firstSetup?"Create Password":"Password";
+$("confirmBox").style.display=firstSetup?"block":"none";
+$("password").autocomplete=firstSetup?"new-password":"current-password";
+}
+
+function togglePassword(id,control){
+const field=$(id);
+if(field.type==="password"){
+field.type="text";control.textContent="HIDE";
+}else{
+field.type="password";control.textContent="SHOW";
+}
+}
+
+function showMessage(text){
+$("message").textContent=text;
+}
+
+function bytesToHex(bytes){
+return Array.from(new Uint8Array(bytes)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+async function makeHash(password,salt){
+if(!window.crypto||!crypto.subtle){
+throw new Error("Secure password storage is not supported on this device.");
+}
+const key=await crypto.subtle.importKey(
+"raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]
+);
+const bits=await crypto.subtle.deriveBits(
+{ name:"PBKDF2", salt:new Uint8Array(salt.match(/.{2}/g).map(x=>parseInt(x,16))), iterations:120000, hash:"SHA-256" },
+key,256
+);
+return bytesToHex(bits);
+}
+
+function randomSalt(){
+const bytes=crypto.getRandomValues(new Uint8Array(16));
+return bytesToHex(bytes);
+}
+
+async function submitAccount(){
+const username=$("username").value.trim();
+const password=$("password").value;
+const confirm=$("confirmPassword").value;
+
+if(username.length<3){
+showMessage("Username must contain at least 3 characters.");
+return;
+}
+if(password.length<6){
+showMessage("Password must contain at least 6 characters.");
+return;
+}
+
+$("mainButton").disabled=true;
+$("mainButton").textContent="PLEASE WAIT...";
+
+try{
+if(firstSetup){
+if(password!==confirm){
+showMessage("Passwords do not match.");
+return;
+}
+if(getAccount()){
+showPage();
+showMessage("Account already exists. Please login.");
+return;
+}
+const salt=randomSalt();
+const hash=await makeHash(password,salt);
+const account={
+username:username.toLowerCase(),
+displayName:username,
+salt:salt,
+hash:hash
+};
+localStorage.setItem(ACCOUNT_KEY,JSON.stringify(account));
+sessionStorage.setItem(SESSION_KEY,"active");
+showMessage("Owner account created successfully!");
+window.location.href="dashboard.html";
+}else{
+const account=getAccount();
+if(!account){
+showPage();
+showMessage("Please create your owner account.");
+return;
+}
+const hash=await makeHash(password,account.salt);
+if(username.toLowerCase()!==account.username||hash!==account.hash){
+showMessage("Incorrect username or password.");
+return;
+}
+sessionStorage.setItem(SESSION_KEY,"active");
+window.location.href="dashboard.html";
+}
+}catch(error){
+showMessage(error.message||"Something went wrong. Please try again.");
+}finally{
+$("mainButton").disabled=false;
+$("mainButton").textContent=firstSetup?"CREATE ACCOUNT":"SIGN IN";
+}
+}
+
+showPage();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

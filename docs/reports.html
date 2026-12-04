@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Reports - Hijab E Zahra</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#050a07;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:18px 5px;border-bottom:1px solid #b99a50}
+h1{font-family:Georgia,serif;color:#d9bd78;font-size:22px}
+header p{color:#82b895;letter-spacing:2px;font-size:12px}
+h2{color:#d9bd78;font-size:17px}
+.panel{background:#101b13;border:1px solid #65542e;border-radius:12px;padding:15px;margin:15px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{background:#173323;border:1px solid #8c7540;border-radius:10px;padding:13px;min-width:0}
+.box small{display:block;color:#b7c9b9;font-size:11px}
+.box strong{display:block;color:#f0dca6;font-size:18px;margin-top:8px;overflow-wrap:anywhere}
+button{padding:12px;border-radius:9px;border:1px solid #b99a50;background:#173323;color:#f0dca6;font-weight:bold}
+button:active{transform:scale(.97)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.tabs button.active{background:#b99a50;color:#07150d}
+.sale{padding:12px 0;border-bottom:1px solid #435343;font-size:13px;line-height:1.8}
+.muted{color:#a9b7aa;font-size:12px;line-height:1.6}
+.good{color:#8bd6a1}
+.warn{color:#e5c77f}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:30px;padding-top:15px;border-top:1px solid #554629}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<script>
+if(sessionStorage.getItem("hz_owner_session")!=="active"){location.replace("index.html");}
+</script>
+<header>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<p>SALES REPORT</p>
+</header>
+
+<div class="panel">
+<h2>REPORT PERIOD</h2>
+<div class="tabs">
+<button id="dailyBtn" onclick="showPeriod('day')">DAILY</button>
+<button id="monthlyBtn" onclick="showPeriod('month')">MONTHLY</button>
+<button id="yearlyBtn" onclick="showPeriod('year')">YEARLY</button>
+</div>
+<p id="periodLabel" class="muted"></p>
+</div>
+
+<div class="panel">
+<h2 id="reportTitle">TODAY'S REPORT</h2>
+<div class="grid">
+<div class="box"><small>Total Sales</small><strong id="salesTotal">Rs. 0</strong></div>
+<div class="box"><small>Received Amount</small><strong id="received">Rs. 0</strong></div>
+<div class="box"><small>Credit / Udhaar</small><strong id="credit">Rs. 0</strong></div>
+<div class="box"><small>Number of Sales</small><strong id="saleCount">0</strong></div>
+<div class="box"><small>Gross Profit</small><strong id="grossProfit">Rs. 0</strong></div>
+<div class="box"><small>Shop Expenses</small><strong id="expenses">Rs. 0</strong></div>
+<div class="box" style="grid-column:1/-1"><small>Net Profit (Gross Profit - Expenses)</small><strong id="netProfit">Rs. 0</strong></div>
+</div>
+<p id="profitNote" class="muted"></p>
+</div>
+
+<div class="panel">
+<h2>ALL-TIME SUMMARY</h2>
+<div class="grid">
+<div class="box"><small>All Sales</small><strong id="allSales">Rs. 0</strong></div>
+<div class="box"><small>All Received</small><strong id="allReceived">Rs. 0</strong></div>
+<div class="box"><small>Total Udhaar</small><strong id="allCredit">Rs. 0</strong></div>
+<div class="box"><small>All Expenses</small><strong id="allExpenses">Rs. 0</strong></div>
+</div>
+</div>
+
+<div class="panel">
+<h2>SALES HISTORY</h2>
+<div id="history" class="muted">Loading...</div>
+</div>
+
+<div style="text-align:center;margin-top:20px">
+<button onclick="location.href='dashboard.html'">BACK TO DASHBOARD</button>
+</div>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+
+<script src="storage.js"></script>
+<script>
+let currentPeriod="day";
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString("en-PK",{maximumFractionDigits:2});
+const todayKey=()=>{
+ const d=new Date();
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+};
+const dateKey=value=>{
+ if(!value)return "";
+ if(/^\d{4}-\d{2}-\d{2}/.test(String(value)))return String(value).slice(0,10);
+ const d=new Date(value);
+ if(isNaN(d))return "";
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+};
+const inPeriod=(value,period)=>{
+ const key=dateKey(value),today=todayKey();
+ if(!key)return false;
+ if(period==="day")return key===today;
+ if(period==="month")return key.slice(0,7)===today.slice(0,7);
+ return key.slice(0,4)===today.slice(0,4);
+};
+function showPeriod(period){
+ currentPeriod=period;
+ ["dailyBtn","monthlyBtn","yearlyBtn"].forEach(id=>$(id).classList.remove("active"));
+ $(period==="day"?"dailyBtn":period==="month"?"monthlyBtn":"yearlyBtn").classList.add("active");
+ render();
+}
+function render(){
+ const db=getDatabase();
+ const sales=Array.isArray(db.sales)?db.sales:[];
+ const expenses=Array.isArray(db.expenses)?db.expenses:[];
+ const selected=sales.filter(s=>inPeriod(s.date||s.createdAt,currentPeriod));
+ const selectedExpenses=expenses.filter(e=>inPeriod(e.date||e.createdAt,currentPeriod));
+ const sum=(items,field)=>items.reduce((a,x)=>a+Number(x[field]||0),0);
+ const total=sum(selected,"total");
+ const paid=sum(selected,"paid");
+ const credit=sum(selected,"remaining");
+ const expenseTotal=sum(selectedExpenses,"amount");
+ const known=selected.filter(s=>s.purchasePrice!==undefined&&Number.isFinite(Number(s.purchasePrice)));
+ const gross=known.reduce((a,s)=>a+Number(s.total||0)-(Number(s.purchasePrice||0)*Number(s.quantity||0)),0);
+ const net=gross-expenseTotal;
+ const labels={day:"TODAY'S REPORT",month:"THIS MONTH'S REPORT",year:"THIS YEAR'S REPORT"};
+ $("reportTitle").textContent=labels[currentPeriod];
+ $("periodLabel").textContent="Date: "+todayKey();
+ $("salesTotal").textContent="Rs. "+money(total);
+ $("received").textContent="Rs. "+money(paid);
+ $("credit").textContent="Rs. "+money(credit);
+ $("saleCount").textContent=selected.length;
+ $("grossProfit").textContent="Rs. "+money(gross);
+ $("expenses").textContent="Rs. "+money(expenseTotal);
+ $("netProfit").textContent="Rs. "+money(net);
+ $("netProfit").className=net>=0?"good":"warn";
+ $("profitNote").textContent=known.length+" of "+selected.length+" sales have purchase-price data. Profit excludes older sales without purchase-price data; net profit is therefore an estimate when such sales exist.";
+ $("allSales").textContent="Rs. "+money(sum(sales,"total"));
+ $("allReceived").textContent="Rs. "+money(sum(sales,"paid"));
+ $("allCredit").textContent="Rs. "+money(sum(sales,"remaining"));
+ $("allExpenses").textContent="Rs. "+money(sum(expenses,"amount"));
+ const recent=sales.slice().sort((a,b)=>new Date(b.date||b.createdAt)-new Date(a.date||a.createdAt));
+ $("history").innerHTML=recent.length?recent.map(s=>`
+ <div class="sale">
+ <strong style="color:#d9bd78">${escapeText(s.productName||"Product")}</strong><br>
+ Category: ${escapeText(s.productType||"Abaya")}<br>
+ Customer: ${escapeText(s.customer||"Walk-in Customer")}<br>
+ Quantity: ${money(s.quantity)} | Total: Rs. ${money(s.total)}<br>
+ Paid: Rs. ${money(s.paid)} | Remaining: Rs. ${money(s.remaining)}<br>
+ Date: ${escapeText(s.date||s.createdAt||"")}
+ </div>`).join(""):"No sales recorded yet.";
+}
+function escapeText(value){
+ return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+showPeriod("day");
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

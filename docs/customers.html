@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Record</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#050a07;color:white;font-family:Arial}
+header{text-align:center;padding:15px;border-bottom:1px solid #b99a50}
+h1{color:#d9bd78;font-family:Georgia,serif;font-size:22px}
+h2{color:#d9bd78;font-size:18px}
+.panel{max-width:600px;margin:18px auto;background:#101b14;border:1px solid #315d40;border-radius:14px;padding:16px}
+label{display:block;color:#b9d2c0;font-size:13px;margin:12px 0 6px}
+input,textarea{width:100%;padding:12px;background:#07110b;border:1px solid #315d40;border-radius:8px;color:white;font-size:15px}
+button{padding:12px;border:1px solid #d9bd78;border-radius:8px;background:#145334;color:white;font-weight:bold;cursor:pointer}
+.full{width:100%;margin-top:15px}
+.customer{padding:13px;margin:12px 0;background:#07110b;border:1px solid #315d40;border-radius:9px}
+.customer h3{color:#e4cb8c;margin:4px 0 10px}
+.customer p{font-size:13px;color:#c5d4c9;line-height:1.7}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{flex:1}
+.delete{background:#672b2b;border-color:#a85b5b}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:30px}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<header>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<div style="color:#83b995;letter-spacing:2px;font-size:12px">CUSTOMER MANAGEMENT</div>
+</header>
+
+<div class="panel">
+<h2>ADD CUSTOMER</h2>
+<form id="customerForm">
+<input type="hidden" id="editId">
+
+<label>Customer Name *</label>
+<input id="name" required placeholder="Customer full name">
+
+<label>Phone Number *</label>
+<input id="phone" type="tel" required placeholder="Phone number">
+
+<label>Address</label>
+<textarea id="address" rows="2" placeholder="Customer address"></textarea>
+
+<button class="full" type="submit" id="saveButton">SAVE CUSTOMER</button>
+<div id="status" style="color:#9bd5a9;font-size:13px;margin-top:10px"></div>
+</form>
+</div>
+
+<div class="panel">
+<h2>RECEIVE PAYMENT</h2>
+<label>Select Customer</label>
+<select id="paymentCustomer" style="width:100%;padding:12px;background:#07110b;color:white;border:1px solid #315d40;border-radius:8px"></select>
+
+<label>Payment Amount (Rs.)</label>
+<input id="paymentAmount" type="number" min="0.01" step="0.01" placeholder="Enter amount">
+
+<label>Payment Note</label>
+<input id="paymentNote" placeholder="Cash / Bank / Other">
+
+<button class="full" onclick="receivePayment()">RECEIVE PAYMENT</button>
+<div id="paymentStatus" style="color:#9bd5a9;font-size:13px;margin-top:10px"></div>
+</div>
+
+<div class="panel">
+<h2>CUSTOMER LIST</h2>
+<input id="search" placeholder="Search customer name or phone..." oninput="showCustomers()">
+<div id="customerList"></div>
+</div>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+
+<script>if(sessionStorage.getItem("hz_owner_session")!=="active"){location.replace("index.html");}</script>
+<script src="storage.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString("en-PK");
+
+function esc(v){
+return String(v??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function customerSales(id){
+return getRecords("sales").filter(s=>s.customerId===id);
+}
+
+function customerPayments(id){
+return getRecords("payments").filter(p=>p.customerId===id);
+}
+
+function totals(id){
+const sales=customerSales(id);
+const payments=customerPayments(id);
+const purchased=sales.reduce((n,s)=>n+Number(s.total||0),0);
+const paid=sales.reduce((n,s)=>n+Number(s.paid||0),0)+
+payments.reduce((n,p)=>n+Number(p.amount||0),0);
+return {purchased,paid,remaining:Math.max(0,purchased-paid)};
+}
+
+$("customerForm").addEventListener("submit",function(e){
+e.preventDefault();
+const db=getDatabase();
+const id=$("editId").value;
+const record={
+name:$("name").value.trim(),
+phone:$("phone").value.trim(),
+address:$("address").value.trim()
+};
+if(!record.name||!record.phone)return;
+
+let success;
+if(id){
+success=updateRecord("customers",id,record);
+}else{
+const duplicate=db.customers.find(c=>c.phone===record.phone);
+if(duplicate){
+$("status").textContent="This phone number already exists.";
+return;
+}
+success=addRecord("customers",record);
+}
+$("status").textContent=success?"Customer saved successfully.":"Save failed.";
+if(success){
+$("customerForm").reset();
+$("editId").value="";
+$("saveButton").textContent="SAVE CUSTOMER";
+showCustomers();
+loadPaymentCustomers();
+}
+});
+
+function showCustomers(){
+const query=$("search").value.toLowerCase();
+const customers=getRecords("customers").filter(c=>
+(c.name+" "+c.phone).toLowerCase().includes(query)
+);
+if(!customers.length){
+$("customerList").innerHTML="<p>No customers found.</p>";
+return;
+}
+$("customerList").innerHTML=customers.map(c=>{
+const t=totals(c.id);
+return `<div class="customer">
+<h3>${esc(c.name)}</h3>
+<p>Phone: ${esc(c.phone)}<br>
+Address: ${esc(c.address||"-")}<br>
+Total Purchases: Rs. ${money(t.purchased)}<br>
+Total Paid: Rs. ${money(t.paid)}<br>
+Remaining Balance: <strong style="color:#e5c77c">Rs. ${money(t.remaining)}</strong></p>
+<div class="actions">
+<button onclick="editCustomer('${c.id}')">EDIT</button>
+<button onclick="historyCustomer('${c.id}')">HISTORY</button>
+<button class="delete" onclick="deleteCustomer('${c.id}')">DELETE</button>
+</div>
+</div>`;
+}).join("");
+}
+
+function editCustomer(id){
+const c=getRecords("customers").find(x=>x.id===id);
+if(!c)return;
+$("editId").value=id;
+$("name").value=c.name;
+$("phone").value=c.phone;
+$("address").value=c.address||"";
+$("saveButton").textContent="UPDATE CUSTOMER";
+window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function deleteCustomer(id){
+const db=getDatabase();
+if(db.sales.some(s=>s.customerId===id)||db.payments.some(p=>p.customerId===id)){
+alert("This customer has financial history. Do not delete this record.");
+return;
+}
+if(!confirm("Delete this customer?"))return;
+deleteRecord("customers",id);
+showCustomers();
+loadPaymentCustomers();
+}
+
+function loadPaymentCustomers(){
+const customers=getRecords("customers");
+$("paymentCustomer").innerHTML='<option value="">Select customer</option>'+
+customers.map(c=>`<option value="${c.id}">${esc(c.name)} - ${esc(c.phone)}</option>`).join("");
+}
+
+function receivePayment(){
+const id=$("paymentCustomer").value;
+const amount=Number($("paymentAmount").value);
+if(!id||amount<=0){
+$("paymentStatus").textContent="Select customer and enter a valid amount.";
+return;
+}
+const t=totals(id);
+if(amount>t.remaining){
+$("paymentStatus").textContent="Payment is greater than remaining balance.";
+return;
+}
+const success=addRecord("payments",{
+customerId:id,
+amount:amount,
+note:$("paymentNote").value.trim(),
+date:new Date().toISOString()
+});
+if(success){
+$("paymentStatus").textContent="Payment received and saved.";
+$("paymentAmount").value="";
+$("paymentNote").value="";
+showCustomers();
+}else{
+$("paymentStatus").textContent="Payment could not be saved.";
+}
+}
+
+function historyCustomer(id){
+const sales=customerSales(id);
+const payments=customerPayments(id);
+const lines=[];
+sales.forEach(s=>lines.push(
+"SALE: "+s.productName+" | Qty: "+s.quantity+" | Total: Rs. "+money(s.total)+" | Date: "+new Date(s.date).toLocaleDateString()
+));
+payments.forEach(p=>lines.push(
+"PAYMENT: Rs. "+money(p.amount)+" | "+new Date(p.date).toLocaleDateString()
+));
+alert(lines.length?lines.join("\n"):"No purchase or payment history.");
+}
+
+loadPaymentCustomers();
+showCustomers();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

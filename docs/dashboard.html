@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - Hijab E Zahra</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050a07;color:white;font-family:Arial,sans-serif;padding:20px}
+header{text-align:center;padding:25px 10px;border-bottom:1px solid #b99a50}
+header h1{color:#d9bd78;font-family:Georgia,serif;font-size:23px}
+header p{color:#82b895;letter-spacing:2px;font-size:12px}
+.welcome{text-align:center;color:#d9bd78;margin:25px 0}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.item{min-height:125px;border:1px solid #b99a50;border-radius:15px;background:linear-gradient(145deg,#16452d,#07150d);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:15px;cursor:pointer}
+.item:active{transform:scale(.97)}
+.symbol{font-size:32px;margin-bottom:12px}
+.item h3{font-size:14px;letter-spacing:1px;color:#f0dca6;margin:0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.actions button{padding:14px;border-radius:10px;border:1px solid #b99a50;background:#17291d;color:#f0dca6;font-weight:bold}
+.actions button:last-child{background:#442020}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:35px;padding-top:15px;border-top:1px solid #554629}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+
+<script>
+if(sessionStorage.getItem("hz_owner_session")!=="active"){
+location.replace("index.html");
+}
+</script>
+
+<header>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<p>MAIN DASHBOARD</p>
+</header>
+
+<div class="welcome">WELCOME TO YOUR SHOP</div>
+
+<div class="menu">
+<div class="item" onclick="openPage('stock')">
+<div class="symbol">👗</div><h3>ABAYA STOCK</h3>
+</div>
+<div class="item" onclick="openPage('otherStock')">
+<div class="symbol">🧕</div><h3>OTHER STOCK</h3>
+</div>
+<div class="item" onclick="openPage('sales')">
+<div class="symbol">🛍️</div><h3>DAILY SALE</h3>
+</div>
+<div class="item" onclick="openPage('customers')">
+<div class="symbol">👥</div><h3>CUSTOMER RECORD</h3>
+</div>
+<div class="item" onclick="openPage('expenses')">
+<div class="symbol">💰</div><h3>SHOP EXPENSES</h3>
+</div>
+<div class="item" onclick="openPage('reports')">
+<div class="symbol">📊</div><h3>SALES REPORT</h3></div>
+</div>
+
+<div class="actions">
+<button onclick="location.href='settings.html'">⚙️ SETTINGS</button>
+<button onclick="logout()">LOGOUT</button>
+</div>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+
+<script>
+function openPage(page){
+if(page==="stock"){
+location.href="stock.html";
+}else if(page==="otherStock"){
+location.href="other-stock.html";
+}else if(page==="sales"){
+location.href="sales.html";
+}else if(page==="customers"){
+location.href="customers.html";
+}else if(page==="expenses"){
+location.href="expenses.html";
+}else if(page==="reports"){
+location.href="reports.html";
+}
+}
+
+function logout(){
+if(confirm("Are you sure you want to logout?")){
+sessionStorage.removeItem("hz_owner_session");
+location.replace("index.html");
+}
+}
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>
