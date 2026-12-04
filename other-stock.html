@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Other Stock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#050a07;color:white;font-family:Arial}
+header{text-align:center;padding:15px;border-bottom:1px solid #b99a50}
+h1,h2{color:#d9bd78}
+h1{font-family:Georgia;font-size:22px}
+.panel{max-width:600px;margin:18px auto;background:#101b14;border:1px solid #315d40;border-radius:14px;padding:16px}
+label{display:block;color:#b9d2c0;margin:12px 0 6px;font-size:13px}
+input,select,textarea{width:100%;padding:12px;background:#07110b;border:1px solid #315d40;border-radius:8px;color:white;font-size:15px}
+button{padding:10px;border:1px solid #d9bd78;border-radius:8px;background:#145334;color:white;font-weight:bold;margin:4px}
+.wide{width:100%;padding:13px;margin-top:15px}
+.item{background:#07110b;border:1px solid #315d40;border-radius:9px;padding:12px;margin:10px 0}
+.item img{width:90px;height:90px;object-fit:cover;border-radius:8px}
+.item p{color:#c5d4c9;font-size:13px;line-height:1.6}
+.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}
+.gallery-card{background:#07110b;border:1px solid #315d40;border-radius:10px;padding:8px;text-align:center;min-width:0}
+.gallery-card img{width:100%;height:150px;object-fit:cover;border-radius:7px}
+.gallery-card button{width:95%;font-size:12px}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:30px}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<header>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<div style="color:#83b995;letter-spacing:2px;font-size:12px">OTHER STOCK MANAGEMENT</div>
+</header>
+
+<div class="panel">
+<h2>MY SHOP PICTURES</h2>
+<p style="color:#b9d2c0;font-size:13px">Gallery se apni shop aur collection ki pictures add karein.</p>
+<label>Select Shop Pictures</label>
+<input id="shopPhotos" type="file" accept="image/*" multiple>
+<button class="wide" type="button" id="addShopPhotos">ADD SHOP PICTURES</button>
+<div id="galleryStatus" style="color:#9bd5a9;font-size:13px;margin-top:10px"></div>
+<div id="shopGallery" class="gallery"></div>
+</div>
+
+<div class="panel">
+<h2 id="formTitle">ADD OTHER PRODUCT</h2>
+<form id="productForm">
+<input type="hidden" id="editId">
+
+<label>Product Name *</label>
+<input id="name" required placeholder="Hijab, Scarf, Dupatta etc.">
+
+<label>Category *</label>
+<select id="category">
+<option>Hijab</option>
+<option>Scarf</option>
+<option>Dupatta</option>
+<option>Shawl</option>
+<option>Accessories</option>
+<option>Other</option>
+</select>
+
+<label>Product Code</label>
+<input id="code" placeholder="Optional">
+
+<label>Size</label>
+<input id="size" placeholder="Optional">
+
+<label>Color</label>
+<input id="color" placeholder="Optional">
+
+<label>Purchase Price (Rs.) *</label>
+<input id="purchase" type="number" min="0" step="0.01" required>
+
+<label>Sale Price (Rs.) *</label>
+<input id="sale" type="number" min="0" step="0.01" required>
+
+<label>Quantity *</label>
+<input id="quantity" type="number" min="0" step="1" required>
+
+<label>Product Photo (Optional)</label>
+<input id="photo" type="file" accept="image/*">
+<div id="photoPreview"></div>
+
+<label>Details</label>
+<textarea id="notes" rows="3" placeholder="Additional details"></textarea>
+
+<button class="wide" type="submit" id="saveBtn">SAVE PRODUCT</button>
+<button class="wide" type="button" id="cancelBtn" onclick="resetForm()" style="display:none">CANCEL EDIT</button>
+<div id="status" style="color:#9bd5a9;font-size:13px;margin-top:10px"></div>
+</form>
+</div>
+
+<div class="panel">
+<h2>OTHER STOCK LIST</h2>
+<input id="search" placeholder="Search name, category, code or color">
+<div id="stockList"></div>
+</div>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+
+<script>
+if(sessionStorage.getItem("hz_owner_session")!=="active"){
+location.replace("index.html");
+}
+</script>
+<script src="storage.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let selectedPhoto="";
+const GALLERY_KEY="hz_other_shop_pictures_v1";
+let shopPictures=[];
+
+function esc(v){
+return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function getItems(){return getRecords("otherStock");}
+function money(v){return Number(v||0).toLocaleString("en-PK");}
+
+function loadGallery(){
+try{
+shopPictures=JSON.parse(localStorage.getItem(GALLERY_KEY)||"[]");
+if(!Array.isArray(shopPictures))shopPictures=[];
+}catch(e){shopPictures=[];}
+showGallery();
+}
+
+function compressImage(file){
+return new Promise((resolve,reject)=>{
+if(!file.type.startsWith("image/")){reject(new Error("Invalid image"));return;}
+const reader=new FileReader();
+reader.onerror=()=>reject(new Error("Could not read image"));
+reader.onload=()=>{
+const img=new Image();
+img.onerror=()=>reject(new Error("Invalid image"));
+img.onload=()=>{
+const max=1000;
+const scale=Math.min(1,max/Math.max(img.width,img.height));
+const canvas=document.createElement("canvas");
+canvas.width=Math.round(img.width*scale);
+canvas.height=Math.round(img.height*scale);
+const ctx=canvas.getContext("2d");
+ctx.drawImage(img,0,0,canvas.width,canvas.height);
+resolve(canvas.toDataURL("image/jpeg",0.78));
+};
+img.src=reader.result;
+};
+reader.readAsDataURL(file);
+});
+}
+
+function showGallery(){
+if(!shopPictures.length){
+$("shopGallery").innerHTML='<p style="color:#b9d2c0;font-size:13px">Abhi koi shop picture add nahi ki gayi.</p>';
+return;
+}
+$("shopGallery").innerHTML=shopPictures.map((p,i)=>`
+<div class="gallery-card">
+<img src="${p}" alt="Shop picture">
+<button type="button" onclick="deleteShopPicture(${i})">DELETE</button>
+</div>`).join("");
+}
+
+$("addShopPhotos").addEventListener("click",async()=>{
+const files=Array.from($("shopPhotos").files||[]);
+if(!files.length){
+$("galleryStatus").textContent="Pehle Gallery se pictures select karein.";
+return;
+}
+$("addShopPhotos").disabled=true;
+$("galleryStatus").textContent="Pictures save ho rahi hain...";
+try{
+for(const file of files){
+const data=await compressImage(file);
+shopPictures.push(data);
+}
+try{
+localStorage.setItem(GALLERY_KEY,JSON.stringify(shopPictures));
+$("galleryStatus").textContent="Shop pictures successfully save ho gayi hain.";
+$("shopPhotos").value="";
+showGallery();
+}catch(e){
+shopPictures=JSON.parse(localStorage.getItem(GALLERY_KEY)||"[]");
+$("galleryStatus").textContent="Storage full hai. Kuch pictures delete karke dobara try karein.";
+showGallery();
+}
+}catch(e){
+$("galleryStatus").textContent="Picture load nahi ho saki. Dobara try karein.";
+}
+$("addShopPhotos").disabled=false;
+});
+
+function deleteShopPicture(index){
+if(!confirm("Is shop picture ko delete karna hai?"))return;
+shopPictures.splice(index,1);
+try{
+localStorage.setItem(GALLERY_KEY,JSON.stringify(shopPictures));
+showGallery();
+$("galleryStatus").textContent="Picture deleted.";
+}catch(e){
+$("galleryStatus").textContent="Picture delete nahi ho saki.";
+}
+}
+
+$("photo").addEventListener("change",()=>{
+const file=$("photo").files[0];
+if(!file)return;
+compressImage(file).then(data=>{
+selectedPhoto=data;
+$("photoPreview").innerHTML='<img src="'+selectedPhoto+'" style="width:100px;height:100px;object-fit:cover;border-radius:8px">';
+}).catch(()=>{
+$("status").textContent="Please select a valid image.";
+});
+});
+
+$("productForm").addEventListener("submit",e=>{
+e.preventDefault();
+const id=$("editId").value;
+const old=id?getItems().find(x=>x.id===id):null;
+const record={
+name:$("name").value.trim(),
+category:$("category").value,
+code:$("code").value.trim(),
+size:$("size").value.trim(),
+color:$("color").value.trim(),
+purchase:Number($("purchase").value),
+sale:Number($("sale").value),
+quantity:Number($("quantity").value),
+photo:selectedPhoto||(old?old.photo||"": ""),
+notes:$("notes").value.trim()
+};
+
+if(!record.name||record.purchase<0||record.sale<0||!Number.isInteger(record.quantity)||record.quantity<0){
+$("status").textContent="Please enter valid product details.";
+return;
+}
+let ok;
+if(id)ok=updateRecord("otherStock",id,record);
+else ok=addRecord("otherStock",record);
+if(!ok){
+$("status").textContent="Product could not be saved. Check phone storage.";
+return;
+}
+$("status").textContent=id?"Product updated successfully.":"Product saved successfully.";
+resetForm();
+showStock();
+});
+
+function showStock(){
+const query=$("search").value.toLowerCase().trim();
+const items=getItems().filter(p=>
+[p.name,p.category,p.code,p.color,p.size].join(" ").toLowerCase().includes(query)
+);
+if(!items.length){
+$("stockList").innerHTML="<p>No products found.</p>";
+return;
+}
+$("stockList").innerHTML=items.map(p=>`
+<div class="item">
+${p.photo?'<img src="'+p.photo+'" alt="Product photo">':""}
+<strong style="color:#d9bd78">${esc(p.name)}</strong>
+<p>Category: ${esc(p.category)}<br>
+Code: ${esc(p.code||"-")}<br>
+Size: ${esc(p.size||"-")}<br>
+Color: ${esc(p.color||"-")}<br>
+Purchase: Rs. ${money(p.purchase)}<br>
+Sale: Rs. ${money(p.sale)}<br>
+Quantity: ${p.quantity}<br>
+Details: ${esc(p.notes||"-")}</p>
+<button onclick="editItem('${p.id}')">EDIT</button>
+<button onclick="removeItem('${p.id}')">DELETE</button>
+</div>`).join("");
+}
+
+function editItem(id){
+const p=getItems().find(x=>x.id===id);
+if(!p)return;
+$("editId").value=p.id;
+$("name").value=p.name||"";
+$("category").value=p.category||"Other";
+$("code").value=p.code||"";
+$("size").value=p.size||"";
+$("color").value=p.color||"";
+$("purchase").value=p.purchase??"";
+$("sale").value=p.sale??"";
+$("quantity").value=p.quantity??0;
+$("notes").value=p.notes||"";
+selectedPhoto=p.photo||"";
+$("photoPreview").innerHTML=selectedPhoto?'<img src="'+selectedPhoto+'" style="width:100px;height:100px;object-fit:cover;border-radius:8px">':"";
+$("formTitle").textContent="EDIT OTHER PRODUCT";
+$("saveBtn").textContent="UPDATE PRODUCT";
+$("cancelBtn").style.display="block";
+window.scrollTo(0,0);
+}
+
+function removeItem(id){
+if(!confirm("Delete this product?"))return;
+if(!deleteRecord("otherStock",id)){
+alert("Could not delete product.");
+return;
+}
+showStock();
+}
+
+function resetForm(){
+$("productForm").reset();
+$("editId").value="";
+selectedPhoto="";
+$("photoPreview").innerHTML="";
+$("formTitle").textContent="ADD OTHER PRODUCT";
+$("saveBtn").textContent="SAVE PRODUCT";
+$("cancelBtn").style.display="none";
+$("status").textContent="";
+}
+
+$("search").addEventListener("input",showStock);
+loadGallery();
+showStock();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

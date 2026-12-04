@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Expenses</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#050a07;color:white;font-family:Arial}
+header{text-align:center;border-bottom:1px solid #b99a50;padding:15px}
+h1,h2{color:#d9bd78}
+h1{font-family:Georgia;font-size:22px}
+.panel{max-width:600px;margin:18px auto;background:#101b14;border:1px solid #315d40;border-radius:14px;padding:16px}
+label{display:block;color:#b9d2c0;margin:12px 0 6px;font-size:13px}
+input,select,textarea{width:100%;padding:12px;background:#07110b;border:1px solid #315d40;border-radius:8px;color:white;font-size:15px}
+button{padding:10px;border:1px solid #d9bd78;border-radius:8px;background:#145334;color:white;font-weight:bold;margin:4px}
+.wide{width:100%;padding:13px;margin-top:15px}
+.item{background:#07110b;border:1px solid #315d40;border-radius:9px;padding:12px;margin:10px 0}
+.item p{color:#c5d4c9;font-size:13px;line-height:1.6}
+.total{color:#d9bd78;font-size:20px;font-weight:bold}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:30px}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<header>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<div style="color:#83b995;letter-spacing:2px;font-size:12px">SHOP EXPENSES</div>
+</header>
+
+<div class="panel">
+<h2 id="formTitle">ADD NEW EXPENSE</h2>
+<form id="expenseForm">
+<input type="hidden" id="editId">
+<label>Expense Name *</label>
+<input id="name" required placeholder="e.g. Shop Rent">
+
+<label>Category</label>
+<select id="category">
+<option>Shop Rent</option>
+<option>Electricity Bill</option>
+<option>Transport</option>
+<option>Staff Salary</option>
+<option>Shopping / Purchase</option>
+<option>Packaging</option>
+<option>Other</option>
+</select>
+
+<label>Amount (Rs.) *</label>
+<input id="amount" type="number" min="0.01" step="0.01" required>
+
+<label>Date *</label>
+<input id="date" type="date" required>
+
+<label>Details</label>
+<textarea id="details" rows="3" placeholder="Additional details"></textarea>
+
+<button class="wide" type="submit" id="saveBtn">SAVE EXPENSE</button>
+<button class="wide" type="button" id="cancelBtn" style="display:none" onclick="resetForm()">CANCEL EDIT</button>
+<div id="status" style="color:#9bd5a9;margin-top:10px;font-size:13px"></div>
+</form>
+</div>
+
+<div class="panel">
+<h2>EXPENSE SUMMARY</h2>
+<label>Daily Expenses</label>
+<div class="total" id="daily">Rs. 0</div>
+<label>Monthly Expenses</label>
+<div class="total" id="monthly">Rs. 0</div>
+<label>Yearly Expenses</label>
+<div class="total" id="yearly">Rs. 0</div>
+</div>
+
+<div class="panel">
+<h2>EXPENSE HISTORY</h2>
+<label>Filter Records</label>
+<select id="filter">
+<option value="all">All Records</option>
+<option value="day">Today</option>
+<option value="month">This Month</option>
+<option value="year">This Year</option>
+</select>
+<div id="history"></div>
+</div>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+
+<script>if(sessionStorage.getItem("hz_owner_session")!=="active"){location.replace("index.html");}</script>
+<script src="storage.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+$("date").value=today();
+
+function esc(v){
+return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function records(){return getRecords("expenses");}
+function amount(n){return Number(n||0).toLocaleString("en-PK",{maximumFractionDigits:2});}
+function datePart(r){return String(r.date||"").slice(0,10);}
+function sum(list){return list.reduce((a,r)=>a+Number(r.amount||0),0);}
+
+function updateSummary(){
+const d=today(),m=d.slice(0,7),y=d.slice(0,4);
+const all=records();
+$("daily").textContent="Rs. "+amount(sum(all.filter(r=>datePart(r)===d)));
+$("monthly").textContent="Rs. "+amount(sum(all.filter(r=>datePart(r).slice(0,7)===m)));
+$("yearly").textContent="Rs. "+amount(sum(all.filter(r=>datePart(r).slice(0,4)===y)));
+}
+
+function showHistory(){
+let all=records().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+const f=$("filter").value,d=today();
+if(f==="day")all=all.filter(r=>datePart(r)===d);
+if(f==="month")all=all.filter(r=>datePart(r).slice(0,7)===d.slice(0,7));
+if(f==="year")all=all.filter(r=>datePart(r).slice(0,4)===d.slice(0,4));
+
+if(!all.length){$("history").innerHTML="<p>No expense records found.</p>";}
+else{
+$("history").innerHTML=all.map(r=>`
+<div class="item">
+<strong style="color:#d9bd78">${esc(r.name)}</strong>
+<p>Category: ${esc(r.category)}<br>
+Amount: Rs. ${amount(r.amount)}<br>
+Date: ${esc(datePart(r))}<br>
+Details: ${esc(r.details||"-")}</p>
+<button onclick="editExpense('${r.id}')">EDIT</button>
+<button onclick="deleteExpense('${r.id}')">DELETE</button>
+</div>`).join("");
+}
+updateSummary();
+}
+
+$("expenseForm").addEventListener("submit",e=>{
+e.preventDefault();
+const id=$("editId").value;
+const value={
+name:$("name").value.trim(),
+category:$("category").value,
+amount:Number($("amount").value),
+date:$("date").value,
+details:$("details").value.trim()
+};
+if(!value.name||!value.date||!Number.isFinite(value.amount)||value.amount<=0){
+$("status").textContent="Please enter valid expense details.";
+return;
+}
+let ok;
+if(id)ok=updateRecord("expenses",id,value);
+else ok=addRecord("expenses",value);
+if(!ok){$("status").textContent="Could not save expense. Check phone storage.";return;}
+$("status").textContent=id?"Expense updated successfully.":"Expense saved successfully.";
+resetForm();
+showHistory();
+});
+
+function editExpense(id){
+const r=records().find(x=>x.id===id);
+if(!r)return;
+$("editId").value=r.id;
+$("name").value=r.name||"";
+$("category").value=r.category||"Other";
+$("amount").value=r.amount||"";
+$("date").value=datePart(r);
+$("details").value=r.details||"";
+$("formTitle").textContent="EDIT EXPENSE";
+$("saveBtn").textContent="UPDATE EXPENSE";
+$("cancelBtn").style.display="block";
+window.scrollTo(0,0);
+}
+
+function deleteExpense(id){
+if(!confirm("Delete this expense record?"))return;
+if(!deleteRecord("expenses",id)){alert("Could not delete record.");return;}
+showHistory();
+}
+
+function resetForm(){
+$("expenseForm").reset();
+$("editId").value="";
+$("date").value=today();
+$("formTitle").textContent="ADD NEW EXPENSE";
+$("saveBtn").textContent="SAVE EXPENSE";
+$("cancelBtn").style.display="none";
+$("status").textContent="";
+}
+$("filter").addEventListener("change",showHistory);
+showHistory();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

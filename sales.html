@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Sale</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#050a07;color:white;font-family:Arial}
+header{text-align:center;padding:15px;border-bottom:1px solid #b99a50}
+h1{color:#d9bd78;font-family:Georgia,serif;font-size:22px}
+h2{color:#d9bd78;font-size:18px}
+.panel{max-width:600px;margin:18px auto;background:#101b14;border:1px solid #315d40;border-radius:14px;padding:16px}
+label{display:block;color:#b9d2c0;font-size:13px;margin:12px 0 6px}
+input,select{width:100%;padding:12px;background:#07110b;border:1px solid #315d40;border-radius:8px;color:white;font-size:15px}
+button{padding:12px;border:1px solid #d9bd78;border-radius:8px;background:#145334;color:white;font-weight:bold}
+.save{width:100%;margin-top:18px}
+.sale{padding:12px;margin:10px 0;background:#07110b;border:1px solid #315d40;border-radius:9px}
+.sale p{font-size:13px;color:#c5d4c9;line-height:1.6}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:30px}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<header>
+<h1>HIJAB E ZAHRA ABAYA</h1>
+<div style="color:#83b995;letter-spacing:2px;font-size:12px">DAILY SALE RECORD</div>
+</header>
+
+<div class="panel">
+<h2>NEW SALE</h2>
+<form id="saleForm">
+<label>Registered Customer</label>
+<select id="customerId">
+<option value="">Walk-in Customer</option>
+</select>
+
+<label>Customer Name</label>
+<input id="customer" placeholder="Customer name">
+
+<label>Customer Phone</label>
+<input id="phone" type="tel" placeholder="Phone number">
+
+<label>Product Category *</label>
+<select id="productType" required>
+<option value="products">Abaya Stock</option>
+<option value="otherStock">Other Stock</option>
+</select>
+
+<label>Select Product *</label>
+<select id="product" required>
+<option value="">Select product</option>
+</select>
+
+<label>Available Stock</label>
+<input id="available" readonly>
+
+<label>Quantity *</label>
+<input id="quantity" type="number" min="1" step="1" required value="1">
+
+<label>Sale Price (per item)</label>
+<input id="price" type="number" min="0" step="0.01" required>
+
+<label>Discount (Rs.)</label>
+<input id="discount" type="number" min="0" step="0.01" value="0">
+
+<label>Total Amount</label>
+<input id="total" readonly>
+
+<label>Paid Amount *</label>
+<input id="paid" type="number" min="0" step="0.01" required value="0">
+
+<label>Remaining Balance</label>
+<input id="remaining" readonly>
+
+<label>Payment Method</label>
+<select id="method">
+<option>Cash</option>
+<option>Bank Transfer</option>
+<option>Online</option>
+<option>Credit / Udhaar</option>
+</select>
+
+<button class="save" type="submit">SAVE SALE</button>
+<div id="status" style="color:#9bd5a9;font-size:13px;margin-top:12px"></div>
+</form>
+</div>
+
+<div class="panel">
+<h2>SALES HISTORY</h2>
+<div id="history"></div>
+</div>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+
+<script>
+if(sessionStorage.getItem("hz_owner_session")!=="active"){
+location.replace("index.html");
+}
+</script>
+<script src="storage.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString("en-PK");
+
+function escapeHTML(v){
+return String(v??"").replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function loadCustomers(){
+const customers=getRecords("customers");
+$("customerId").innerHTML='<option value="">Walk-in Customer</option>'+
+customers.map(c=>`<option value="${c.id}">${escapeHTML(c.name)} - ${escapeHTML(c.phone)}</option>`).join("");
+}
+
+function loadProducts(){
+const section=$("productType").value;
+const products=getRecords(section);
+const category=section==="products"?"Abaya":"Other Stock";
+
+$("product").innerHTML='<option value="">Select product</option>'+
+products.map(p=>`<option value="${section}|${p.id}">${escapeHTML(p.name)} - ${escapeHTML(p.size||"-")} (Stock: ${p.quantity})</option>`).join("");
+
+$("available").value="";
+$("price").value="";
+calculate();
+}
+
+function selectedProduct(){
+const value=$("product").value;
+if(!value)return null;
+
+const parts=value.split("|");
+const section=parts[0];
+const id=parts.slice(1).join("|");
+
+if(section!=="products"&&section!=="otherStock")return null;
+
+const p=getRecords(section).find(item=>item.id===id);
+return p?{...p,_section:section}:null;
+}
+
+$("customerId").addEventListener("change",()=>{
+const id=$("customerId").value;
+const c=getRecords("customers").find(x=>x.id===id);
+
+if(c){
+$("customer").value=c.name;
+$("phone").value=c.phone;
+}else{
+$("customer").value="";
+$("phone").value="";
+}
+});
+
+$("productType").addEventListener("change",loadProducts);
+
+function updateProduct(){
+const p=selectedProduct();
+$("available").value=p?p.quantity:"";
+$("price").value=p?p.sale:"";
+calculate();
+}
+
+function calculate(){
+const qty=Number($("quantity").value||0);
+const price=Number($("price").value||0);
+const discount=Number($("discount").value||0);
+const total=Math.max(0,qty*price-discount);
+const paid=Number($("paid").value||0);
+
+$("total").value=total.toFixed(2);
+$("remaining").value=Math.max(0,total-paid).toFixed(2);
+}
+
+$("product").addEventListener("change",updateProduct);
+
+["quantity","price","discount","paid"].forEach(id=>{
+$(id).addEventListener("input",calculate);
+});
+
+$("saleForm").addEventListener("submit",function(e){
+e.preventDefault();
+
+const p=selectedProduct();
+if(!p){
+$("status").textContent="Please select a product.";
+return;
+}
+
+const customerId=$("customerId").value;
+const registered=customerId?getRecords("customers").find(c=>c.id===customerId):null;
+
+if(customerId&&!registered){
+$("status").textContent="Customer record not found. Please select again.";
+return;
+}
+
+const qty=Number($("quantity").value);
+const price=Number($("price").value);
+const discount=Number($("discount").value);
+const paid=Number($("paid").value);
+const total=qty*price-discount;
+
+if(!Number.isInteger(qty)||qty<1){
+$("status").textContent="Enter a valid quantity.";
+return;
+}
+
+if(qty>Number(p.quantity)){
+$("status").textContent="Not enough stock available.";
+return;
+}
+
+if(!Number.isFinite(price)||price<0||!Number.isFinite(discount)||discount<0||discount>qty*price){
+$("status").textContent="Check price or discount.";
+return;
+}
+
+if(!Number.isFinite(paid)||paid<0||paid>total){
+$("status").textContent="Paid amount cannot exceed total.";
+return;
+}
+
+const db=getDatabase();
+const section=p._section;
+
+if(!Array.isArray(db[section])){
+$("status").textContent="Stock section not found in database.";
+return;
+}
+
+const productIndex=db[section].findIndex(item=>item.id===p.id);
+
+if(productIndex===-1){
+$("status").textContent="Product not found.";
+return;
+}
+
+const now=new Date().toISOString();
+
+const sale={
+id:Date.now().toString()+Math.random().toString(16).slice(2),
+customerId:customerId||null,
+customer:registered?registered.name:($("customer").value.trim()||"Walk-in Customer"),
+phone:registered?registered.phone:$("phone").value.trim(),
+productId:p.id,
+productType:section==="products"?"Abaya":"Other Stock",
+productName:p.name,
+productCode:p.code||"",
+quantity:qty,
+price:price,
+purchasePrice:Number(p.purchase)||0,
+discount:discount,
+total:total,
+paid:paid,
+remaining:total-paid,
+method:$("method").value,
+date:now,
+createdAt:now
+};
+
+db[section][productIndex].quantity-=qty;
+db.sales.push(sale);
+
+if(!saveDatabase(db)){
+$("status").textContent="Sale could not be saved. Please check phone storage.";
+return;
+}
+
+$("status").textContent="Sale saved! Stock automatically updated.";
+$("saleForm").reset();
+$("productType").value="products";
+$("quantity").value=1;
+$("discount").value=0;
+$("paid").value=0;
+$("available").value="";
+$("total").value="";
+$("remaining").value="";
+loadCustomers();
+loadProducts();
+showHistory();
+});
+
+function showHistory(){
+const sales=getRecords("sales").slice().reverse();
+
+if(!sales.length){
+$("history").innerHTML="<p>No sales recorded yet.</p>";
+return;
+}
+
+$("history").innerHTML=sales.map(s=>`
+<div class="sale">
+<strong style="color:#d9bd78">${escapeHTML(s.productName)}</strong>
+<p>
+Category: ${escapeHTML(s.productType||"Abaya")}<br>
+Customer: ${escapeHTML(s.customer||"Walk-in Customer")}<br>
+Quantity: ${s.quantity}<br>
+Total: Rs. ${money(s.total)}<br>
+Paid: Rs. ${money(s.paid)}<br>
+Remaining: Rs. ${money(s.remaining)}<br>
+Payment: ${escapeHTML(s.method)}<br>
+Date: ${new Date(s.date).toLocaleString()}
+</p>
+</div>`).join("");
+}
+
+loadCustomers();
+loadProducts();
+showHistory();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>

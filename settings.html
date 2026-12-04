@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Settings</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#050a07;color:white;font-family:Arial}
+.panel{max-width:430px;margin:25px auto;background:#101b14;border:1px solid #b99a50;border-radius:18px;padding:22px}
+h1{text-align:center;color:#d9bd78;font-family:Georgia}
+h2{color:#d9bd78;font-size:18px}
+p{color:#9bc7a9;font-size:13px;line-height:1.6}
+label{display:block;color:#b9d2c0;margin-top:15px;font-size:13px}
+input{width:100%;padding:13px;margin-top:7px;background:#07110b;border:1px solid #315d40;border-radius:8px;color:white;font-size:15px}
+button{width:100%;padding:13px;margin-top:14px;border:1px solid #d9bd78;border-radius:9px;background:#145334;color:white;font-weight:bold}
+.back{background:#252d28}
+.backupBox{margin-top:25px;padding:15px;background:#07110b;border:1px solid #315d40;border-radius:12px}
+.restore{background:#252d28}
+#message,#backupMessage{font-size:13px;color:#e2c77d;line-height:1.6;margin-top:12px;overflow-wrap:anywhere}
+.footer{text-align:center;color:#d9bd78;font-size:11px;line-height:1.8;margin-top:25px}
+</style>
+
+<meta name="theme-color" content="#050a07">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zahra Abaya">
+<link rel="manifest" href="manifest.webmanifest">
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<div class="panel">
+<h1>OWNER SETTINGS</h1>
+<p>Change your owner username or password. Your current password is required.</p>
+
+<form id="settingsForm">
+<label>Current Password *</label>
+<input id="currentPassword" type="password" required>
+
+<label>New Username *</label>
+<input id="newUsername" type="text" required>
+
+<label>New Password (leave blank to keep current)</label>
+<input id="newPassword" type="password">
+
+<label>Confirm New Password</label>
+<input id="confirmPassword" type="password">
+
+<button type="submit" id="saveButton">SAVE CHANGES</button>
+<div id="message"></div>
+</form>
+
+<div class="backupBox">
+<h2>BACKUP & RESTORE</h2>
+<p>Create a backup file of your complete shop data, including stock, sales, customers, payments, expenses and My Shop Pictures.</p>
+
+<button type="button" id="backupButton">CREATE BACKUP</button>
+
+<p>To restore your shop data, select a previously created Hijab E Zahra backup JSON file.</p>
+<input type="file" id="restoreFile" accept=".json,application/json">
+<button type="button" class="restore" id="restoreButton">RESTORE BACKUP</button>
+
+<div id="backupMessage"></div>
+</div>
+
+<button class="back" onclick="location.href='dashboard.html'">BACK TO DASHBOARD</button>
+
+<div class="footer">
+Designed by Rashid Mehmood<br>
+Contact: 03240055652
+</div>
+</div>
+
+<script>
+const KEY="hz_owner_account_v1";
+const SESSION="hz_owner_session";
+const DB_KEY="hijab_e_zahra_database";
+const PICTURES_KEY="hz_other_shop_pictures_v1";
+const $=id=>document.getElementById(id);
+
+if(sessionStorage.getItem(SESSION)!=="active"){
+ location.replace("index.html");
+}
+
+function bytesToHex(bytes){
+ return Array.from(new Uint8Array(bytes)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+async function makeHash(password,salt){
+ const key=await crypto.subtle.importKey(
+ "raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]
+ );
+ const saltBytes=new Uint8Array(salt.match(/.{2}/g).map(x=>parseInt(x,16)));
+ const bits=await crypto.subtle.deriveBits(
+ {name:"PBKDF2",salt:saltBytes,iterations:120000,hash:"SHA-256"},key,256
+ );
+ return bytesToHex(bits);
+}
+
+function randomSalt(){
+ return bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+$("settingsForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+
+ const account=JSON.parse(localStorage.getItem(KEY)||"null");
+
+ if(!account){
+  $("message").textContent="Owner account not found. Please login again.";
+  return;
+ }
+
+ const current=$("currentPassword").value;
+ const username=$("newUsername").value.trim();
+ const newPass=$("newPassword").value;
+ const confirm=$("confirmPassword").value;
+
+ if(username.length<3){
+  $("message").textContent="Username must contain at least 3 characters.";
+  return;
+ }
+
+ if(newPass && newPass.length<6){
+  $("message").textContent="New password must contain at least 6 characters.";
+  return;
+ }
+
+ if(newPass!==confirm){
+  $("message").textContent="New passwords do not match.";
+  return;
+ }
+
+ $("saveButton").disabled=true;
+ $("saveButton").textContent="PLEASE WAIT...";
+
+ try{
+  const currentHash=await makeHash(current,account.salt);
+
+  if(currentHash!==account.hash){
+   $("message").textContent="Current password is incorrect.";
+   return;
+  }
+
+  account.username=username.toLowerCase();
+  account.displayName=username;
+
+  if(newPass){
+   account.salt=randomSalt();
+   account.hash=await makeHash(newPass,account.salt);
+  }
+
+  localStorage.setItem(KEY,JSON.stringify(account));
+  $("settingsForm").reset();
+  $("message").textContent="Username and password settings saved successfully.";
+
+ }catch(error){
+  $("message").textContent="Could not save settings: "+error.message;
+ }finally{
+  $("saveButton").disabled=false;
+  $("saveButton").textContent="SAVE CHANGES";
+ }
+});
+
+function showBackupMessage(message){
+ $("backupMessage").textContent=message;
+}
+
+$("backupButton").addEventListener("click",()=>{
+ try{
+  const rawDatabase=localStorage.getItem(DB_KEY);
+  const database=rawDatabase?JSON.parse(rawDatabase):{
+   products:[],otherStock:[],sales:[],customers:[],expenses:[],payments:[]
+  };
+
+  const pictures=JSON.parse(localStorage.getItem(PICTURES_KEY)||"[]");
+
+  const backup={
+   format:"HIJAB_E_ZAHRA_ABAYA_BACKUP",
+   version:1,
+   createdAt:new Date().toISOString(),
+   database:database,
+   shopPictures:pictures
+  };
+
+  const json=JSON.stringify(backup,null,2);
+
+  if(!window.BackupBridge || typeof window.BackupBridge.saveBackup!=="function"){
+   showBackupMessage("Backup save feature is not available. Please rebuild and install the latest APK.");
+   return;
+  }
+
+  showBackupMessage("Opening save dialog...");
+  window.BackupBridge.saveBackup(json);
+
+ }catch(error){
+  showBackupMessage("Backup failed: "+error.message);
+ }
+});
+
+$("restoreButton").addEventListener("click",()=>{
+ const file=$("restoreFile").files[0];
+
+ if(!file){
+  showBackupMessage("Please select a backup JSON file first.");
+  return;
+ }
+
+ const reader=new FileReader();
+
+ reader.onload=()=>{
+  try{
+   const backup=JSON.parse(reader.result);
+
+   if(!backup || backup.format!=="HIJAB_E_ZAHRA_ABAYA_BACKUP" || backup.version!==1){
+    showBackupMessage("Invalid backup file. Please select a valid Hijab E Zahra backup.");
+    return;
+   }
+
+   const database=backup.database;
+   const sections=["products","otherStock","sales","customers","expenses","payments"];
+
+   if(!database || typeof database!=="object" ||
+      !sections.every(section=>Array.isArray(database[section]))){
+    showBackupMessage("Backup data is incomplete or damaged. Restore cancelled.");
+    return;
+   }
+
+   if(!Array.isArray(backup.shopPictures)){
+    showBackupMessage("Shop pictures data is invalid. Restore cancelled.");
+    return;
+   }
+
+   const confirmRestore=confirm(
+    "WARNING!\n\nRestoring this backup will REPLACE your current shop stock, sales, customers, payments, expenses and shop pictures.\n\nYour owner username and password will NOT be changed.\n\nHave you made a backup of your current data?\n\nPress OK to continue or Cancel to stop."
+   );
+
+   if(!confirmRestore)return;
+
+   const oldDatabase=localStorage.getItem(DB_KEY);
+   const oldPictures=localStorage.getItem(PICTURES_KEY);
+
+   try{
+    localStorage.setItem(DB_KEY,JSON.stringify(database));
+    localStorage.setItem(PICTURES_KEY,JSON.stringify(backup.shopPictures));
+
+    showBackupMessage("Backup restored successfully. Please reopen the app to view all restored data.");
+    $("restoreFile").value="";
+
+   }catch(saveError){
+    if(oldDatabase===null)localStorage.removeItem(DB_KEY);
+    else localStorage.setItem(DB_KEY,oldDatabase);
+
+    if(oldPictures===null)localStorage.removeItem(PICTURES_KEY);
+    else localStorage.setItem(PICTURES_KEY,oldPictures);
+
+    throw saveError;
+   }
+
+  }catch(error){
+   showBackupMessage("Restore failed: "+error.message);
+  }
+ };
+
+ reader.onerror=()=>{
+  showBackupMessage("Could not read the selected backup file.");
+ };
+
+ reader.readAsText(file);
+});
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(function () {
+        console.log("PWA Service Worker registered");
+      })
+      .catch(function (error) {
+        console.error("PWA registration failed:", error);
+      });
+  });
+}
+</script>
+
+</body>
+</html>
